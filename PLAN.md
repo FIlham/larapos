@@ -1,4 +1,4 @@
-📐 Rencana Eksekusi Proyek – “LaraPOS”
+<!-- 📐 Rencana Eksekusi Proyek – “LaraPOS”
 🛠️ Lingkungan & Tools
 Laravel 11 (PHP 8.2+)
 
@@ -236,4 +236,177 @@ Jalankan instalasi fresh di environment bersih (beda server) mengikuti dokumenta
 
 Lakukan transaksi dari awal sampai cetak struk.
 
-Tandatangani checklist bahwa produk siap dijual.
+Tandatangani checklist bahwa produk siap dijual. -->
+
+Sekarang jadikan website lebih realistis. Ini breakdown yang saya inginkan
+- add: Integrasi QRIS-only payment dengan Midtrans metode Snap. (https://github.com/Midtrans/midtrans-php#22a-snap)
+    - Get Snap Token:
+    ```php
+        $params = array(
+            'transaction_details' => array(
+                'order_id' => rand(),
+                'gross_amount' => 10000,
+            )
+        );
+
+        $snapToken = \Midtrans\Snap::getSnapToken($params);
+    ```
+    - Initialize Snap JS
+    ```php
+    <html>
+        <body>
+            <button id="pay-button">Pay!</button>
+            <pre><div id="result-json">JSON result will appear here after payment:<br></div></pre> 
+            <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="<Set your ClientKey here>"></script>
+            <script type="text/javascript">
+            document.getElementById('pay-button').onclick = function(){
+                // SnapToken acquired from previous step
+                snap.pay('<?=$snapToken?>', {
+                // Optional
+                onSuccess: function(result){
+                    /* You may add your own js here, this is just example */ document.getElementById('result-json').innerHTML += JSON.stringify(result, null, 2);
+                },
+                // Optional
+                onPending: function(result){
+                    /* You may add your own js here, this is just example */ document.getElementById('result-json').innerHTML += JSON.stringify(result, null, 2);
+                },
+                // Optional
+                onError: function(result){
+                    /* You may add your own js here, this is just example */ document.getElementById('result-json').innerHTML += JSON.stringify(result, null, 2);
+                }
+                });
+            };
+            </script>
+        </body>
+    </html>
+    ```
+    - Gunakan Sandbox mode karena sedang dalam development
+    - Atur semua key dan konfigurasi Midtrans ke .env agar mempermudah developer
+- add: Tambahkan status transaksi menjadi "pending", "cancel", "success" dan update sesuai dengan state/result dari transaksi di Midtrans
+- add: Tambahkan metode pengambilan "diambil" dan "diantar"
+    - Admin bisa menonaktifkan opsi "diantar" melalui dashboard admin dan user tidak bisa memilih opsi tersebut jika dalam keadaan nonaktif.
+    - Tambahkan biaya ongkir Rp 1.000 jika metode yang dipilih adalah "diantar"
+    - Jika metode yang dipilih adalah "diantar", maka aku ingin logika:
+        1. Trigger Event: Saat user memilih metode "Diantar" di form pesanan.
+        2. Request Geolocation: Website meminta izin lokasi browser (navigator.geolocation.getCurrentPosition).
+        3. Konfirmasi User: Browser akan memunculkan popup izin "Izinkan akses lokasi?".
+        4. Hitung Jarak: Jika izin diberikan, ambil koordinat (latitude, longitude) user. Bandingkan dengan koordinat tetap toko Anda (yang Anda atur di konfigurasi).
+        5. Validasi Radius:
+            Hasil hitung jarak ≤ 1 km → Terima pesanan.
+            Hasil hitung jarak > 1 km → Batalkan pesanan dan tampilkan pesan bahwa lokasi di luar jangkauan.
+    - Implementasi kode:
+        ```js
+        const TOKO_CONFIG = {
+        latitude: -6.200000, // Contoh: Jakarta Selatan
+        longitude: 106.816666,
+        maxRadiusKM: 1.0 // Batas radius 1 KM
+        };
+
+        async function cekJarakPengiriman() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) {
+            alert("Browser Anda tidak mendukung geolocation.");
+            reject("Not Supported");
+            return;
+            }
+
+            // Meminta akses lokasi
+            navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const userLat = position.coords.latitude;
+                const userLng = position.coords.longitude;
+                
+                // Hitung jarak dalam KM
+                const jarak = hitungJarak(userLat, userLng, TOKO_CONFIG.latitude, TOKO_CONFIG.longitude);
+                
+                console.log(`Jarak user ke toko: ${jarak.toFixed(2)} KM`);
+
+                if (jarak <= TOKO_CONFIG.maxRadiusKM) {
+                // Jarak dalam radius 1 KM
+                console.log("✅ Pesanan DITERIMA");
+                resolve({ status: "ACCEPT", jarak: jarak });
+                // Di sini Anda bisa lanjutkan proses checkout atau kirim data ke backend
+                } else {
+                // Jarak melebihi 1 KM
+                console.log("❌ Pesanan DIBATALKAN (Luar Radius)");
+                alert(`Maaf, lokasi Anda berada di luar jangkauan pengiriman (${jarak.toFixed(2)} KM). Maksimal radius adalah ${TOKO_CONFIG.maxRadiusKM} KM.`);
+                resolve({ status: "CANCEL", reason: "OUT_OF_RANGE" });
+                }
+            },
+            (error) => {
+                // Penanganan error (User menolak akses atau posisi gagal)
+                console.error("Error Geolocation:", error);
+                reject(error.message);
+            },
+            {
+                enableHighAccuracy: true, // Meminta akurasi tinggi (GPS)
+                timeout: 10000,           // Waktu tunggu 10 detik
+                maximumAge: 0             // Jangan gunakan cache lokasi lama
+            }
+            );
+        });
+        }
+
+        // Rumus Haversine untuk menghitung jarak antara dua titik koordinat (dalam KM)
+        function hitungJarak(lat1, lon1, lat2, lon2) {
+        const R = 6371; // Radius bumi dalam KM
+        const dLat = deg2rad(lat2 - lat1);
+        const dLon = deg2rad(lon2 - lon1);
+        
+        const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const distance = R * c;
+        
+        return distance;
+        }
+
+        function deg2rad(deg) {
+        return deg * (Math.PI / 180);
+        }
+
+        // Contoh Penggunaan dalam Event Listener
+        document.getElementById('btnPesan').addEventListener('click', async () => {
+        // Cek apakah user memilih metode 'Diantar'
+        const metodePengiriman = document.getElementById('metodePengiriman').value;
+        
+        if (metodePengiriman === 'Diantar') {
+            try {
+            const hasil = await cekJarakPengiriman();
+            if (hasil.status === "ACCEPT") {
+                // Lanjutkan proses pembayaran/pengiriman
+                submitPesanan();
+            }
+            } catch (err) {
+            if (err === "Not Supported") {
+                alert("Tidak dapat mengakses lokasi. Pastikan GPS aktif.");
+            } else if (err === "PERMISSION_DENIED") {
+                alert("Akses lokasi ditolak. Mohon izinkan lokasi untuk melanjutkan.");
+            }
+            }
+        } else {
+            // Logika untuk metode lain (misal: ambil sendiri)
+            submitPesanan();
+        }
+        });
+        ```
+    - Pertimbangan:
+        * Akurasi GPS: Lokasi yang diberikan browser kadang tidak 100% akurat (tergantung sinyal Wi-Fi atau GPS). Jika user berada persis di batas 1 KM, fluktuasi kecil bisa mengubah status "Terima" menjadi "Batal".
+        Saran: Anda bisa menambahkan toleransi (misal: radius efektif 1.05 KM) untuk menghindari penolakan yang terlalu ketat di batas pinggir, atau meminta user mengonfirmasi manual jika berada di area kritis.
+        * Backend vs Frontend:
+            * Implementasi di atas hanya berjalan di browser user. User yang ahli bisa memanipulasi JavaScript di browser.
+            * Keamanan: Untuk keamanan maksimal, kirim koordinat user ke server Anda, lalu hitung jarak dan validasi ulang di sisi Backend (Node.js, PHP, Python, dll) sebelum pesanan disimpan. Jangan andalkan validasi client-side saja.
+        * Akses Lokasi: Pastikan website Anda menggunakan HTTPS. Browser modern (Chrome, Safari, Firefox) hanya akan mengizinkan akses lokasi jika situs menggunakan protokol aman (HTTPS), kecuali localhost.
+- Untuk saat ini, ketika pembayaran Midtrans berhasil, lempar data success Midtrans ke konsol saja. Aku ingin mengimplementasikan WhatsApp API untuk bekerja dengan ini.
+- add: Role "user"
+    - User tidak perlu login untuk melakukan pemesanan.
+    - User bisa search, filter, dan melihat detail produk.
+    - User bisa melakukan transaksi pembelian.
+    - User bisa memilih metode pembayaran dan metode pengambilan
+    - Jika status pemesanan/transaksi user adalah "pending", maka user tidak bisa melakukan pemesanan/transaksi lain dan harus segera menyelesaikan transaksi yang pending.
+    - User bisa memfotokan secara langsung (terima foto langsung dari kamera, bukan sembarang file upload) lokasinya.
+    - User bisa mengirim keterangan bisa berupa alamat tambahan, keterangan produk, dsb.
+- update: Tingkatkan sekuriti keamanan dengan lebih baik.

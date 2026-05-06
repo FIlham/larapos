@@ -14,7 +14,15 @@ class TransactionPolicy
 
     public function view(User $user, Transaction $transaction): bool
     {
-        return $user->isAdmin() || $transaction->user_id === $user->id;
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if ($user->isCashier() || $user->isUser()) {
+            return $transaction->user_id === $user->id;
+        }
+
+        return false;
     }
 
     public function create(User $user): bool

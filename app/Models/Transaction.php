@@ -6,7 +6,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['invoice_number', 'user_id', 'subtotal', 'discount', 'total', 'payment_method'])]
+#[Fillable([
+    'invoice_number', 'user_id', 'subtotal', 'discount', 'total',
+    'payment_method', 'status', 'delivery_method', 'shipping_cost',
+    'customer_name', 'customer_phone', 'customer_address', 'customer_note',
+    'latitude', 'longitude', 'snap_token', 'midtrans_order_id'
+])]
 class Transaction extends Model
 {
     use HasFactory;
@@ -15,6 +20,9 @@ class Transaction extends Model
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'total' => 'decimal:2',
+        'shipping_cost' => 'decimal:2',
+        'latitude' => 'decimal:8',
+        'longitude' => 'decimal:8',
     ];
 
     public function user()
@@ -25,5 +33,35 @@ class Transaction extends Model
     public function items()
     {
         return $this->hasMany(TransactionItem::class);
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    public function isSuccess(): bool
+    {
+        return $this->status === 'success';
+    }
+
+    public function isCancel(): bool
+    {
+        return $this->status === 'cancel';
+    }
+
+    public function isDelivery(): bool
+    {
+        return $this->delivery_method === 'diantar';
+    }
+
+    public function isPickup(): bool
+    {
+        return $this->delivery_method === 'diambil';
+    }
+
+    public function getFinalTotalAttribute(): float
+    {
+        return (float) $this->total + (float) $this->shipping_cost;
     }
 }

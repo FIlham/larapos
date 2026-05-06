@@ -11,13 +11,20 @@ use Illuminate\Support\Str;
 
 class TransactionService
 {
-    public function processTransaction(User $user, array $cart, string $paymentMethod, float $discount = 0): Transaction
-    {
+    public function processTransaction(
+        User $user,
+        array $cart,
+        string $paymentMethod,
+        float $discount = 0,
+        ?string $deliveryMethod = null,
+        ?array $customerData = []
+    ): Transaction {
         throw_if(empty($cart), new \InvalidArgumentException('Cart cannot be empty.'));
-        throw_if(!in_array($paymentMethod, ['cash', 'qris']), new \InvalidArgumentException('Invalid payment method.'));
+        throw_if(!in_array($paymentMethod, ['cash', 'qris', 'midtrans']), new \InvalidArgumentException('Invalid payment method.'));
         throw_if($discount < 0, new \InvalidArgumentException('Discount cannot be negative.'));
+        throw_if($deliveryMethod && !in_array($deliveryMethod, ['diambil', 'diantar']), new \InvalidArgumentException('Invalid delivery method.'));
 
-        return DB::transaction(function () use ($user, $cart, $paymentMethod, $discount) {
+        return DB::transaction(function () use ($user, $cart, $paymentMethod, $discount, $deliveryMethod, $customerData) {
             $subtotal = 0;
             $itemsData = [];
 
@@ -42,14 +49,37 @@ class TransactionService
             $subtotal = round($subtotal, 2);
             $total = round(max(0, $subtotal - $discount), 2);
 
-            $transaction = Transaction::create([
+            $shippingCost = 0;
+            if ($deliveryMethod === 'diantar') {
+                $shippingCost = (float) config('midtrans.store.shipping_cost', 1000);
+                $total += $shippingCost;
+            }
+
+            $transactionData = [
                 'invoice_number' => $this->generateInvoiceNumber(),
                 'user_id' => $user->id,
                 'subtotal' => $subtotal,
                 'discount' => round($discount, 2),
                 'total' => $total,
                 'payment_method' => $paymentMethod,
-            ]);
+                'status' => $paymentMethod === 'cash' ? 'success' : 'pending',
+            ];
+
+            if ($deliveryMethod) {
+                $transactionData['delivery_method'] = $deliveryMethod;
+                $transactionData['shipping_cost'] = $shippingCost;
+            }
+
+            if ($customerData) {
+                $transactionData['customer_name'] = $customerData['name'] ?? null;
+                $transactionData['customer_phone'] = $customerData['phone'] ?? null;
+                $transactionData['customer_address'] = $customerData['address'] ?? null;
+                $transactionData['customer_note'] = $customerData['note'] ?? null;
+                $transactionData['latitude'] = $customerData['latitude'] ?? null;
+                $transactionData['longitude'] = $customerData['longitude'] ?? null;
+            }
+
+            $transaction = Transaction::create($transactionData);
 
             foreach ($itemsData as $itemData) {
                 TransactionItem::create([
@@ -64,6 +94,91 @@ class TransactionService
 
             return $transaction->load('items');
         });
+    }
+
+    public function processCustomerTransaction(
+        array $cart,
+        string $paymentMethod,
+        float $discount = 0,
+        ?string $deliveryMethod = null,
+        ?array $customerData = []
+    ): Transaction {
+        $guestUser = $this->getOrCreateGuestUser();
+
+        return $this->processTransaction(
+            $guestUser,
+            $cart,
+            $paymentMethod,
+            $discount,
+            $deliveryMethod,
+            $customerData
+        );
+    }
+
+    protected function getOrCreateGuestUser(): User
+    {
+        $guestUser = User::where('role', 'user')->where('email', 'guest@larapos.local')->first();
+
+        if (!$guestUser) {
+            $guestUser = User::create([
+                'name' => 'Guest Customer',
+                'email' => 'guest@larapos.local',
+                'password' => \Illuminate\Support\Facades\Hash::make(Str::random(16)),
+                'role' => 'user',
+            ]);
+        }
+
+        return $guestUser;
+    }
+
+    public function hasPendingTransaction(?int $userId): bool
+    {
+        if (!$userId) {
+            $guestUser = User::where('email', 'guest@larapos.local')->first();
+            if (!$guestUser) {
+                return false;
+            }
+            $userId = $guestUser->id;
+        }
+
+        return Transaction::where('user_id', $userId)
+            ->where('status', 'pending')
+            ->exists();
+    }
+
+    public function getPendingTransaction(?int $userId): ?Transaction
+    {
+        if (!$userId) {
+            $guestUser = User::where('email', 'guest@larapos.local')->first();
+            if (!$guestUser) {
+                return null;
+            }
+            $userId = $guestUser->id;
+        }
+
+        return Transaction::where('user_id', $userId)
+            ->where('status', 'pending')
+            ->with('items')
+            ->first();
+    }
+
+    public function updateTransactionStatus(int $transactionId, string $status): Transaction
+    {
+        $transaction = Transaction::findOrFail($transactionId);
+
+        if (!in_array($status, ['pending', 'cancel', 'success'])) {
+            throw new \InvalidArgumentException('Invalid status.');
+        }
+
+        $transaction->update(['status' => $status]);
+
+        if ($status === 'cancel') {
+            foreach ($transaction->items as $item) {
+                $item->product->increment('stock', $item->quantity);
+            }
+        }
+
+        return $transaction->fresh();
     }
 
     protected function generateInvoiceNumber(): string

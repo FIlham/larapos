@@ -32,6 +32,16 @@ class User extends Authenticatable
         return $this->role === 'cashier';
     }
 
+    public function isUser(): bool
+    {
+        return $this->role === 'user';
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->role === 'user';
+    }
+
     public function transactions()
     {
         return $this->hasMany(Transaction::class);

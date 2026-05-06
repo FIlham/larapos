@@ -39,9 +39,16 @@ class ProductService
 
     public function delete(Product $product): void
     {
+        if ($product->transactionItems()->exists()) {
+            throw new \RuntimeException(
+                "Produk \"{$product->name}\" tidak dapat dihapus karena sudah tercatat dalam histori transaksi."
+            );
+        }
+
         if ($product->image_path) {
             Storage::disk('public')->delete($product->image_path);
         }
+
         $product->delete();
     }
 

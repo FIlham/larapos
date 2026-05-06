@@ -15,7 +15,7 @@ return new class extends Migration
             $table->decimal('subtotal', 12, 2);
             $table->decimal('discount', 12, 2)->default(0);
             $table->decimal('total', 12, 2);
-            $table->enum('payment_method', ['cash', 'qris']);
+            $table->string('payment_method');
             $table->timestamps();
         });
     }

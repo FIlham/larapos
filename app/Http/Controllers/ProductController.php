@@ -97,8 +97,12 @@ class ProductController extends Controller
     {
         $this->authorize('delete', $product);
 
-        $this->productService->delete($product);
+        try {
+            $this->productService->delete($product);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('admin.products.index')->with('error', $e->getMessage());
+        }
 
-        return redirect()->route('admin.products.index')->with('success', 'Product deleted successfully.');
+        return redirect()->route('admin.products.index')->with('success', 'Produk berhasil dihapus.');
     }
 }
