@@ -5,107 +5,113 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name', 'LaraPOS'))</title>
-    <link rel="dns-prefetch" href="//fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=Inter:400,500,600,700" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { font-family: 'Inter', sans-serif; background: #f8f9ff; }
-        .sidebar { min-height: 100vh; background: #fff; border-right: 1px solid #d3e4fe; }
-        .sidebar .nav-link { color: #0b1c30; border-radius: 0.25rem; margin: 0.125rem 0.5rem; }
-        .sidebar .nav-link.active { background: #0058be; color: #fff; }
-        .sidebar .nav-link:hover:not(.active) { background: #e5eeff; }
-        .sidebar .nav-link i { width: 20px; text-align: center; }
-        .navbar-brand { font-weight: 700; color: #0058be !important; }
-        .badge-low-stock { background: #924700; color: #fff; }
-        .badge-out-stock { background: #ba1a1a; color: #fff; }
-        .table-data { font-size: 13px; }
-        .display-price { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; }
-    </style>
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/larapos.css') }}">
 </head>
-<body>
-    <div id="app" class="d-flex">
-        @auth
-        <nav class="sidebar col-md-3 col-lg-2 d-md-block collapse bg-white" id="sidebarMenu">
-            <div class="position-sticky pt-3">
-                <div class="px-3 mb-3">
-                    <span class="navbar-brand">{{ config('app.name') }}</span>
-                </div>
-                <ul class="nav flex-column">
-                    @if(auth()->user()->isAdmin())
-                        <li class="nav-item">
-                            <a class="nav-link @if(request()->routeIs('dashboard')) active @endif" href="{{ route('dashboard') }}">
-                                <i class="fas fa-tachometer-alt"></i> Dashboard
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link @if(request()->routeIs('admin.products.*')) active @endif" href="{{ route('admin.products.index') }}">
-                                <i class="fas fa-box"></i> Produk
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link @if(request()->routeIs('admin.categories.*')) active @endif" href="{{ route('admin.categories.index') }}">
-                                <i class="fas fa-tags"></i> Kategori
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link @if(request()->routeIs('transactions.*')) active @endif" href="{{ route('transactions.index') }}">
-                                <i class="fas fa-receipt"></i> Transaksi
-                            </a>
-                        </li>
-                    @else
-                        <li class="nav-item">
-                            <a class="nav-link @if(request()->routeIs('pos.*')) active @endif" href="{{ route('pos.index') }}">
-                                <i class="fas fa-cash-register"></i> POS
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link @if(request()->routeIs('transactions.*')) active @endif" href="{{ route('transactions.index') }}">
-                                <i class="fas fa-history"></i> Riwayat
-                            </a>
-                        </li>
-                    @endif
-                </ul>
-            </div>
-        </nav>
-        @endauth
+<body class="lp-body">
+    @auth
+        <div class="lp-staff">
+            <nav class="lp-sidebar" id="sidebarMenu">
+                <a class="lp-brand" href="{{ route('home') }}">
+                    <span class="lp-brand-mark"><i class="fa-solid fa-utensils"></i></span>
+                    <span>{{ config('app.name') }}</span>
+                </a>
 
-        <div class="flex-grow-1">
-            <nav class="navbar navbar-expand navbar-light bg-white shadow-sm">
-                <div class="container-fluid">
-                    <button class="navbar-toggler d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu">
-                        <span class="navbar-toggler-icon"></span>
-                    </button>
-                    <div class="ms-auto d-flex align-items-center gap-2">
-                        @auth
-                            <span class="text-muted small">{{ auth()->user()->name }}</span>
-                            <span class="badge bg-secondary">{{ auth()->user()->role }}</span>
-                            <form method="POST" action="{{ route('logout') }}" class="d-inline">
-                                @csrf
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Logout</button>
-                            </form>
-                        @endauth
+                <div class="lp-nav-label">Menu</div>
+                @if(auth()->user()->isAdmin())
+                    <a class="lp-nav-link @if(request()->routeIs('dashboard') || request()->routeIs('home')) active @endif" href="{{ route('dashboard') }}">
+                        <i class="fa-solid fa-gauge-high"></i> Dashboard
+                    </a>
+                    <a class="lp-nav-link @if(request()->routeIs('admin.products.*')) active @endif" href="{{ route('admin.products.index') }}">
+                        <i class="fa-solid fa-box"></i> Produk
+                    </a>
+                    <a class="lp-nav-link @if(request()->routeIs('admin.categories.*')) active @endif" href="{{ route('admin.categories.index') }}">
+                        <i class="fa-solid fa-tags"></i> Kategori
+                    </a>
+                @else
+                    <a class="lp-nav-link @if(request()->routeIs('pos.*')) active @endif" href="{{ route('pos.index') }}">
+                        <i class="fa-solid fa-cash-register"></i> POS
+                    </a>
+                @endif
+                <a class="lp-nav-link @if(request()->routeIs('transactions.*')) active @endif" href="{{ route('transactions.index') }}">
+                    <i class="fa-solid fa-receipt"></i> Transaksi
+                </a>
+
+                <div class="mt-auto">
+                    <div class="lp-nav-label">Akun</div>
+                    <div class="d-flex align-items-center gap-2 px-2 py-2">
+                        <span class="lp-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</span>
+                        <div style="min-width: 0;">
+                            <div class="fw-semibold text-truncate" style="font-size: .82rem;">{{ auth()->user()->name }}</div>
+                            <div class="lp-small lp-muted text-capitalize">{{ auth()->user()->role }}</div>
+                        </div>
                     </div>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="lp-nav-link w-100 border-0 bg-transparent text-start">
+                            <i class="fa-solid fa-right-from-bracket"></i> Logout
+                        </button>
+                    </form>
                 </div>
             </nav>
 
-            <main class="py-4 px-4">
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible fade show">
-                        {{ session('success') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <div class="lp-main">
+                <header class="lp-staff-topbar">
+                    <button class="lp-icon-btn d-lg-none" type="button" onclick="document.getElementById('sidebarMenu').classList.toggle('show')" aria-label="Menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <span class="lp-muted lp-small d-none d-sm-inline">Selamat datang kembali, {{ auth()->user()->name }}</span>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <span class="badge bg-success text-capitalize">{{ auth()->user()->role }}</span>
+                        <span class="lp-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</span>
                     </div>
-                @endif
-                @if(session('error'))
-                    <div class="alert alert-danger alert-dismissible fade show">
-                        {{ session('error') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </header>
+
+                <main class="lp-main-inner">
+                    @if(session('success'))
+                        <div class="alert alert-success alert-dismissible fade show">
+                            {{ session('success') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    @endif
+                    @if(session('error'))
+                        <div class="alert alert-danger alert-dismissible fade show">
+                            {{ session('error') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    @endif
+                    @yield('content')
+                </main>
+            </div>
+        </div>
+    @else
+        <div class="d-flex flex-column min-vh-100">
+            <header class="lp-topbar">
+                <a class="lp-brand" href="{{ url('/') }}">
+                    <span class="lp-brand-mark"><i class="fa-solid fa-utensils"></i></span>
+                    <span>{{ config('app.name') }}</span>
+                </a>
+            </header>
+            <main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+                <div class="w-100" style="max-width: 480px;">
+                    @if(session('success'))
+                        <div class="alert alert-success">{{ session('success') }}</div>
+                    @endif
+                    @if(session('error'))
+                        <div class="alert alert-danger">{{ session('error') }}</div>
+                    @endif
+                    <div class="lp-card lp-card-pad">
+                        @yield('content')
                     </div>
-                @endif
-                @yield('content')
+                </div>
             </main>
         </div>
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    @endauth
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    @stack('scripts')
 </body>
 </html>

@@ -8,7 +8,7 @@
     </a>
 </div>
 
-<div class="card border-0" style="border: 1px solid #d3e4fe !important;">
+<div class="lp-card">
     <div class="table-responsive">
         <table class="table table-hover table-data mb-0">
             <thead>

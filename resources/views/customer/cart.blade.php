@@ -1,211 +1,202 @@
-<!doctype html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Keranjang - {{ config('app.name') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { font-family: 'Inter', sans-serif; background: #f8f9ff; }
-    </style>
-</head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-bold text-primary" href="{{ route('customer.index') }}">
-                <i class="fas fa-store"></i> {{ config('app.name') }}
-            </a>
-            <a href="{{ route('customer.index') }}" class="btn btn-outline-primary btn-sm">
-                <i class="fas fa-arrow-left"></i> Lanjut Belanja
-            </a>
+@extends('layouts.customer')
+
+@section('title', 'Keranjang - ' . config('app.name'))
+
+@section('content')
+    <div class="lp-page-head">
+        <div>
+            <h1 class="lp-section-title">Keranjang</h1>
+            <p class="lp-muted mb-0 lp-small">Periksa pesananmu sebelum melanjutkan pembayaran.</p>
         </div>
-    </nav>
-
-    <div class="container py-4">
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show">
-                {{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
-        @if(session('error'))
-            <div class="alert alert-danger alert-dismissible fade show">
-                {{ session('error') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
-
-        <h4 class="mb-4">Keranjang Belanja</h4>
-
-        @if(empty($cart))
-            <div class="text-center py-5">
-                <i class="fas fa-shopping-cart fa-3x text-muted"></i>
-                <p class="mt-3 text-muted">Keranjang Anda kosong.</p>
-                <a href="{{ route('customer.index') }}" class="btn btn-primary">Mulai Belanja</a>
-            </div>
-        @else
-            <div class="row">
-                <div class="col-lg-8">
-                    <div class="card shadow-sm mb-4">
-                        <div class="card-body">
-                            @foreach($cart as $item)
-                                <div class="d-flex align-items-center border-bottom py-3">
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">{{ $item['name'] }}</h6>
-                                        <p class="text-muted small mb-0">Rp {{ number_format($item['selling_price'], 0, ',', '.') }} x {{ $item['quantity'] }}</p>
-                                    </div>
-                                    <div class="text-end me-3">
-                                        <strong>Rp {{ number_format($item['selling_price'] * $item['quantity'], 0, ',', '.') }}</strong>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <form action="{{ route('customer.cart.update', $item['product_id']) }}" method="post" class="d-flex">
-                                            @csrf
-                                            @method('post')
-                                            <input type="number" name="quantity" value="{{ $item['quantity'] }}" min="1" class="form-control form-control-sm" style="width: 60px;">
-                                            <button type="submit" class="btn btn-sm btn-outline-primary ms-1">
-                                                <i class="fas fa-check"></i>
-                                            </button>
-                                        </form>
-                                        <form action="{{ route('customer.cart.remove', $item['product_id']) }}" method="delete">
-                                            @csrf
-                                            @method('delete')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                            @endforeach
-
-                            <div class="d-flex justify-content-between align-items-center mt-3">
-                                <form action="{{ route('customer.cart.clear') }}" method="delete">
-                                    @csrf
-                                    @method('delete')
-                                    <button type="submit" class="btn btn-link text-danger">Kosongkan Keranjang</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-lg-4">
-                    <div class="card shadow-sm">
-                        <div class="card-body">
-                            <h5 class="card-title">Ringkasan Pesanan</h5>
-                            <hr>
-                            <div class="d-flex justify-content-between mb-2">
-                                <span>Subtotal ({{ count($cart) }} items)</span>
-                                <span>Rp {{ number_format($totals['subtotal'], 0, ',', '.') }}</span>
-                            </div>
-                            <div class="d-flex justify-content-between mb-2">
-                                <span>Diskon</span>
-                                <span>Rp {{ number_format($totals['discount'] ?? 0, 0, ',', '.') }}</span>
-                            </div>
-                            <hr>
-                            <div class="d-flex justify-content-between mb-3">
-                                <strong>Total</strong>
-                                <strong class="text-primary">Rp {{ number_format($totals['subtotal'], 0, ',', '.') }}</strong>
-                            </div>
-
-                            <h6 class="mt-4">Data Pemesan</h6>
-                            <form action="{{ route('customer.checkout') }}" method="post" id="checkoutForm">
-                                @csrf
-                                <div class="mb-3">
-                                    <label class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
-                                    <input type="text" name="customer_name" class="form-control" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Nomor WhatsApp <span class="text-danger">*</span></label>
-                                    <input type="text" name="customer_phone" class="form-control" required>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Metode Pengambilan <span class="text-danger">*</span></label>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="delivery_method" id="delivery_diambil" value="diambil" checked onchange="toggleDeliveryOptions()">
-                                        <label class="form-check-label" for="delivery_diambil">
-                                            <i class="fas fa-store"></i> Ambil Sendiri
-                                        </label>
-                                    </div>
-                                    @if($deliveryEnabled)
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="delivery_method" id="delivery_diantar" value="diantar" onchange="toggleDeliveryOptions()">
-                                            <label class="form-check-label" for="delivery_diantar">
-                                                <i class="fas fa-motorcycle"></i> Diantar (Rp {{ number_format(config('midtrans.store.shipping_cost', 1000), 0, ',', '.') }})
-                                            </label>
-                                        </div>
-                                    @else
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="delivery_method" id="delivery_diantar" value="diantar" disabled>
-                                            <label class="form-check-label text-muted" for="delivery_diantar">
-                                                <i class="fas fa-motorcycle"></i> Diantar (Tidak tersedia)
-                                            </label>
-                                        </div>
-                                    @endif
-                                </div>
-
-                                <div id="deliveryOptions" class="d-none">
-                                    <div class="mb-3">
-                                        <label class="form-label">Alamat Lengkap</label>
-                                        <textarea name="customer_address" class="form-control" rows="2"></textarea>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Keterangan (Opsional)</label>
-                                        <textarea name="customer_note" class="form-control" rows="2" placeholder="Catatan pesanan..."></textarea>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Lokasi Pengiriman <span class="text-danger">*</span></label>
-                                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="getLocation()">
-                                            <i class="fas fa-map-marker-alt"></i> Dapatkan Lokasi Saya
-                                        </button>
-                                        <input type="hidden" name="latitude" id="latitude">
-                                        <input type="hidden" name="longitude" id="longitude">
-                                        <div id="locationStatus" class="form-text"></div>
-                                        <div id="distanceInfo" class="form-text text-success"></div>
-                                    </div>
-                                </div>
-
-                                <input type="hidden" name="payment_method" value="midtrans">
-
-                                <button type="submit" class="btn btn-primary w-100">
-                                    <i class="fab fa-midtrans"></i> Bayar dengan Midtrans
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endif
+        <a href="{{ route('customer.index') }}" class="lp-btn lp-btn-ghost">
+            <i class="fa-solid fa-arrow-left"></i> Lanjut belanja
+        </a>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    @if(empty($cart))
+        <div class="lp-card lp-empty">
+            <i class="fa-solid fa-bag-shopping"></i>
+            <div>
+                <strong>Keranjang Anda kosong.</strong>
+                <div class="lp-small mb-3">Tambahkan menu favoritmu terlebih dahulu.</div>
+                <a href="{{ route('customer.index') }}" class="lp-btn lp-btn-primary">Mulai Belanja</a>
+            </div>
+        </div>
+    @else
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="lp-card">
+                    <div class="lp-card-pad d-flex align-items-center justify-content-between">
+                        <h2 class="lp-card-title">{{ $totals['total_items'] }} item dalam keranjang</h2>
+                        <form action="{{ route('customer.cart.clear') }}" method="post">
+                            @csrf
+                            @method('delete')
+                            <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none">Kosongkan</button>
+                        </form>
+                    </div>
+                    <div class="lp-card-pad pt-0">
+                        @foreach($cart as $item)
+                            <div class="lp-cart-item py-3">
+                                <div class="lp-cart-thumb" style="width: 62px; height: 62px; flex-basis: 62px;">
+                                    <i class="fa-solid fa-bowl-food"></i>
+                                </div>
+                                <div class="flex-grow-1 min-w-0">
+                                    <p class="lp-cart-name text-truncate">{{ $item['name'] }}</p>
+                                    <div class="lp-cart-meta">
+                                        Rp {{ number_format($item['selling_price'], 0, ',', '.') }} / porsi
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold mb-2">
+                                        Rp {{ number_format($item['selling_price'] * $item['quantity'], 0, ',', '.') }}
+                                    </div>
+                                    <div class="d-flex align-items-center justify-content-end gap-2">
+                                        <form action="{{ route('customer.cart.update', $item['product_id']) }}" method="post">
+                                            @csrf
+                                            <div class="lp-cart-qty">
+                                                <input type="number" name="quantity" value="{{ $item['quantity'] }}"
+                                                       min="1" max="{{ $item['max_stock'] }}" aria-label="Jumlah">
+                                                <button type="submit" class="lp-qty-btn" title="Update jumlah">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            </div>
+                                        </form>
+                                        <form action="{{ route('customer.cart.remove', $item['product_id']) }}" method="post">
+                                            @csrf
+                                            @method('delete')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="lp-card lp-card-pad lp-cart">
+                    <h2 class="lp-card-title mb-3">Ringkasan Pesanan</h2>
+
+                    <div class="lp-summary-row">
+                        <span>Subtotal</span>
+                        <span>Rp {{ number_format($totals['subtotal'], 0, ',', '.') }}</span>
+                    </div>
+                    <div class="lp-summary-row" id="shippingRow" style="display: none;">
+                        <span>Ongkir</span>
+                        <span id="shippingAmount">Rp {{ number_format(config('midtrans.store.shipping_cost', 1000), 0, ',', '.') }}</span>
+                    </div>
+                    <div class="lp-summary-total">
+                        <span>Total</span>
+                        <span class="lp-price" id="grandTotal">Rp {{ number_format($totals['subtotal'], 0, ',', '.') }}</span>
+                    </div>
+
+                    <hr class="lp-divider">
+
+                    <form action="{{ route('customer.checkout') }}" method="post" id="checkoutForm">
+                        @csrf
+
+                        <h3 class="lp-card-title mb-3">Data Pemesan</h3>
+                        <div class="mb-3">
+                            <label class="form-label" for="customer_name">Nama Lengkap <span class="text-danger">*</span></label>
+                            <input type="text" name="customer_name" id="customer_name" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="customer_phone">Nomor WhatsApp <span class="text-danger">*</span></label>
+                            <input type="text" name="customer_phone" id="customer_phone" class="form-control" required>
+                        </div>
+
+                        <label class="form-label">Metode Pengambilan <span class="text-danger">*</span></label>
+                        <div class="lp-tabs mb-3">
+                            <label class="lp-tab active" id="tab-diambil">
+                                <input class="d-none" type="radio" name="delivery_method" id="delivery_diambil" value="diambil" checked onchange="toggleDeliveryOptions()">
+                                <i class="fa-solid fa-store me-1"></i> Ambil
+                            </label>
+                            @if($deliveryEnabled)
+                                <label class="lp-tab" id="tab-diantar">
+                                    <input class="d-none" type="radio" name="delivery_method" id="delivery_diantar" value="diantar" onchange="toggleDeliveryOptions()">
+                                    <i class="fa-solid fa-motorcycle me-1"></i> Antar
+                                </label>
+                            @else
+                                <label class="lp-tab" title="Tidak tersedia">
+                                    <input class="d-none" type="radio" disabled>
+                                    <i class="fa-solid fa-motorcycle me-1"></i> Antar
+                                </label>
+                            @endif
+                            <label class="lp-tab">
+                                <input class="d-none" type="radio" disabled>
+                                <i class="fa-solid fa-credit-card me-1"></i> Bayar
+                            </label>
+                        </div>
+
+                        <div id="deliveryOptions" class="d-none">
+                            <div class="mb-3">
+                                <label class="form-label" for="customer_address">Alamat Lengkap</label>
+                                <textarea name="customer_address" id="customer_address" class="form-control" rows="2"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="customer_note">Keterangan (Opsional)</label>
+                                <textarea name="customer_note" id="customer_note" class="form-control" rows="2" placeholder="Catatan pesanan..."></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Lokasi Pengiriman <span class="text-danger">*</span></label>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <button type="button" class="lp-btn lp-btn-soft" onclick="getLocation()">
+                                        <i class="fa-solid fa-location-dot"></i> Dapatkan Lokasi Saya
+                                    </button>
+                                    <span id="locationStatus" class="lp-small"></span>
+                                </div>
+                                <input type="hidden" name="latitude" id="latitude">
+                                <input type="hidden" name="longitude" id="longitude">
+                                <div id="distanceInfo" class="lp-small mt-1"></div>
+                            </div>
+                        </div>
+
+                        <input type="hidden" name="payment_method" value="midtrans">
+
+                        <div class="d-flex align-items-center gap-2 p-3 mb-3 rounded-3" style="background: var(--lp-soft);">
+                            <i class="fa-solid fa-shield-halved" style="color: var(--lp-green);"></i>
+                            <div class="lp-small">
+                                Pembayaran aman diproses oleh <strong>Midtrans</strong> (QRIS, e-wallet, kartu).
+                            </div>
+                        </div>
+
+                        <button type="submit" class="lp-btn lp-btn-primary lp-btn-block">
+                            <i class="fa-solid fa-lock"></i> Lanjut ke Pembayaran
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+@endsection
+
+@push('scripts')
     <script>
         const STORE_CONFIG = {
             latitude: {{ config('midtrans.store.latitude', -6.200000) }},
             longitude: {{ config('midtrans.store.longitude', 106.816666) }},
             maxRadiusKM: {{ config('midtrans.store.max_radius_km', 1.0) }},
-            shippingCost: {{ config('midtrans.store.shipping_cost', 1000) }}
+            shippingCost: {{ config('midtrans.store.shipping_cost', 1000) }},
+            subtotal: {{ $totals['subtotal'] }}
         };
 
         function toggleDeliveryOptions() {
-            const deliveryMethod = document.querySelector('input[name="delivery_method"]:checked').value;
+            const method = document.querySelector('input[name="delivery_method"]:checked').value;
             const deliveryOptions = document.getElementById('deliveryOptions');
-            if (deliveryMethod === 'diantar') {
-                deliveryOptions.classList.remove('d-none');
-            } else {
-                deliveryOptions.classList.add('d-none');
-            }
-            updateTotal();
-        }
+            const shippingRow = document.getElementById('shippingRow');
 
-        function updateTotal() {
-            const deliveryMethod = document.querySelector('input[name="delivery_method"]:checked').value;
-            let total = {{ $totals['subtotal']}};
-            if (deliveryMethod === 'diantar') {
-                total += STORE_CONFIG.shippingCost;
-            }
+            document.getElementById('tab-diambil').classList.toggle('active', method === 'diambil');
+            const tabDiantar = document.getElementById('tab-diantar');
+            if (tabDiantar) tabDiantar.classList.toggle('active', method === 'diantar');
+
+            deliveryOptions.classList.toggle('d-none', method !== 'diantar');
+            shippingRow.style.display = method === 'diantar' ? 'flex' : 'none';
+
+            const total = STORE_CONFIG.subtotal + (method === 'diantar' ? STORE_CONFIG.shippingCost : 0);
+            document.getElementById('grandTotal').textContent = 'Rp ' + total.toLocaleString('id-ID');
         }
 
         function getLocation() {
@@ -230,10 +221,10 @@
                     const distance = calculateDistance(userLat, userLng, STORE_CONFIG.latitude, STORE_CONFIG.longitude);
 
                     if (distance <= STORE_CONFIG.maxRadiusKM) {
-                        statusEl.innerHTML = '<span class="text-success"><i class="fas fa-check-circle"></i> Lokasi valid!</span>';
+                        statusEl.innerHTML = '<span class="text-success"><i class="fa-solid fa-circle-check"></i> Lokasi valid!</span>';
                         distanceEl.innerHTML = `Jarak: ${distance.toFixed(2)} KM dari toko (dalam radius ${STORE_CONFIG.maxRadiusKM} KM)`;
                     } else {
-                        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle"></i> Lokasi di luar jangkauan!</span>';
+                        statusEl.innerHTML = '<span class="text-danger"><i class="fa-solid fa-circle-xmark"></i> Lokasi di luar jangkauan!</span>';
                         distanceEl.innerHTML = `<span class="text-danger">Jarak: ${distance.toFixed(2)} KM (maksimal ${STORE_CONFIG.maxRadiusKM} KM)</span>`;
                         document.getElementById('latitude').value = '';
                         document.getElementById('longitude').value = '';
@@ -246,11 +237,7 @@
                     else if (error.code === 3) msg = 'Waktu habis.';
                     statusEl.innerHTML = `<span class="text-danger">${msg}</span>`;
                 },
-                {
-                    enableHighAccuracy: true,
-                    timeout: 10000,
-                    maximumAge: 0
-                }
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
         }
 
@@ -271,10 +258,10 @@
             return deg * (Math.PI / 180);
         }
 
-        document.getElementById('checkoutForm').addEventListener('submit', function(e) {
-            const deliveryMethod = document.querySelector('input[name="delivery_method"]:checked').value;
+        document.getElementById('checkoutForm').addEventListener('submit', function (e) {
+            const method = document.querySelector('input[name="delivery_method"]:checked').value;
 
-            if (deliveryMethod === 'diantar') {
+            if (method === 'diantar') {
                 const lat = document.getElementById('latitude').value;
                 const lng = document.getElementById('longitude').value;
 
@@ -288,10 +275,8 @@
                 if (distance > STORE_CONFIG.maxRadiusKM) {
                     e.preventDefault();
                     alert(`Lokasi Anda berada di luar jangkauan pengiriman (${distance.toFixed(2)} KM). Maksimal ${STORE_CONFIG.maxRadiusKM} KM.`);
-                    return;
                 }
             }
         });
     </script>
-</body>
-</html>
+@endpush

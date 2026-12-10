@@ -29,25 +29,21 @@
 @if(auth()->user()->isAdmin())
 <div class="row mb-4 g-3">
     <div class="col-md-4">
-        <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase" style="letter-spacing: 0.05em;">Total Pendapatan</div>
-                <div class="display-price">Rp {{ number_format($summary['total_revenue'], 0, ',', '.') }}</div>
-            </div>
+        <div class="lp-stat">
+            <div class="lp-stat-label">Total Pendapatan</div>
+            <div class="lp-stat-value">Rp {{ number_format($summary['total_revenue'], 0, ',', '.') }}</div>
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase" style="letter-spacing: 0.05em;">Total Transaksi</div>
-                <div class="display-price">{{ $summary['total_transactions'] }}</div>
-            </div>
+        <div class="lp-stat">
+            <div class="lp-stat-label">Total Transaksi</div>
+            <div class="lp-stat-value">{{ $summary['total_transactions'] }}</div>
         </div>
     </div>
 </div>
 @endif
 
-<div class="card border-0" style="border: 1px solid #d3e4fe !important;">
+<div class="lp-card">
     <div class="table-responsive">
         <table class="table table-hover table-data mb-0">
             <thead>

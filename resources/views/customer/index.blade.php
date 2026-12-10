@@ -1,154 +1,141 @@
-<!doctype html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name') }} - Pemesanan</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { font-family: 'Inter', sans-serif; background: #f8f9ff; }
-        .product-card { transition: transform 0.2s; }
-        .product-card:hover { transform: translateY(-3px); }
-        .category-badge { cursor: pointer; }
-        .category-badge.active { background: #0058be; color: #fff; }
-    </style>
-</head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top">
-        <div class="container">
-            <a class="navbar-brand fw-bold text-primary" href="{{ route('customer.index') }}">
-                <i class="fas fa-store"></i> {{ config('app.name') }}
-            </a>
-            <div class="d-flex align-items-center gap-3">
-                @if($pendingTransaction)
-                    <a href="{{ route('customer.order', $pendingTransaction->id) }}" class="btn btn-warning btn-sm">
-                        <i class="fas fa-exclamation-circle"></i> Pesanan Pending
-                    </a>
-                @endif
-                <a href="{{ route('customer.cart') }}" class="btn btn-primary position-relative">
-                    <i class="fas fa-shopping-cart"></i> Keranjang
-                    @php
-                        $cartCount = session('cart', []);
-                        $count = count($cartCount);
-                    @endphp
-                    @if($count > 0)
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                            {{ $count }}
-                        </span>
-                    @endif
-                </a>
-            </div>
+@extends('layouts.customer')
+
+@section('title', 'Pesan Makanan - ' . config('app.name'))
+
+@section('content')
+    <div class="lp-page-head">
+        <div>
+            <h1 class="lp-section-title">Mau makan apa hari ini?</h1>
+            <p class="lp-muted mb-0 lp-small">Pilih menu favoritmu, lalu lanjutkan ke keranjang.</p>
         </div>
-    </nav>
+        <form action="{{ route('customer.index') }}" method="get" class="lp-search" style="min-width: 260px;">
+            @if(request('category'))
+                <input type="hidden" name="category" value="{{ request('category') }}">
+            @endif
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" name="search" placeholder="Cari produk..." value="{{ request('search') }}">
+        </form>
+    </div>
 
-    <div class="container py-4">
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show">
-                {{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
-        @if(session('error'))
-            <div class="alert alert-danger alert-dismissible fade show">
-                {{ session('error') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
+    <div class="lp-cats mb-4">
+        <a href="{{ route('customer.index', request('search') ? ['search' => request('search')] : []) }}"
+           class="lp-chip {{ !request('category') ? 'active' : '' }}">
+            Semua
+        </a>
+        @foreach($categories as $category)
+            <a href="{{ route('customer.index', array_filter(['category' => $category->id, 'search' => request('search')])) }}"
+               class="lp-chip {{ request('category') == $category->id ? 'active' : '' }}">
+                {{ $category->name }}
+            </a>
+        @endforeach
+    </div>
 
-        <form action="{{ route('customer.index') }}" method="get" class="mb-4">
-            <div class="row g-2">
-                <div class="col-md-6">
-                    <div class="input-group">
-                        <input type="text" name="search" class="form-control" placeholder="Cari produk..." value="{{ request('search') }}">
-                        <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i></button>
+    <div class="row g-4">
+        <div class="col-lg-8 col-xl-9">
+            @if($products->isEmpty())
+                <div class="lp-card lp-empty">
+                    <i class="fa-solid fa-box-open"></i>
+                    <div>
+                        <strong>Tidak ada produk ditemukan.</strong>
+                        <div class="lp-small">Coba kata kunci atau kategori lain.</div>
                     </div>
                 </div>
-                <div class="col-md-4">
-                    <select name="category" class="form-select" onchange="this.form.submit()">
-                        <option value="">Semua Kategori</option>
-                        @foreach($categories as $category)
-                            <option value="{{ $category->id }}" {{ request('category') == $category->id ? 'selected' : '' }}>
-                                {{ $category->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-        </form>
-
-        <div class="mb-3">
-            <div class="d-flex gap-2 flex-wrap">
-                <a href="{{ route('customer.index') }}"
-                   class="btn btn-sm category-badge {{ !request('category') ? 'active' : 'btn-outline-primary' }}">
-                    Semua
-                </a>
-                @foreach($categories as $category)
-                    <a href="{{ route('customer.index', ['category' => $category->id]) }}"
-                       class="btn btn-sm category-badge {{ request('category') == $category->id ? 'active' : 'btn-outline-primary' }}">
-                        {{ $category->name }}
-                    </a>
-                @endforeach
-            </div>
-        </div>
-
-        @if($products->isEmpty())
-            <div class="text-center py-5">
-                <i class="fas fa-box-open fa-3x text-muted"></i>
-                <p class="mt-3 text-muted">Tidak ada produk ditemukan.</p>
-            </div>
-        @else
-            <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
-                @foreach($products as $product)
-                    <div class="col">
-                        <div class="card product-card h-100 shadow-sm">
-                            @if($product->image_path)
-                                <img src="{{ asset('storage/' . $product->image_path) }}" class="card-img-top" alt="{{ $product->name }}" style="height: 150px; object-fit: cover;">
-                            @else
-                                <div class="bg-light d-flex align-items-center justify-content-center" style="height: 150px;">
-                                    <i class="fas fa-image text-muted fa-2x"></i>
-                                </div>
-                            @endif
-                            <div class="card-body">
-                                <h6 class="card-title mb-1">{{ $product->name }}</h6>
-                                <p class="text-muted small mb-2">{{ $product->category->name ?? '-' }}</p>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="fw-bold text-primary">Rp {{ number_format($product->selling_price, 0, ',', '.') }}</span>
-                                    <span class="badge {{ $product->stock <= $product->min_stock ? 'bg-warning' : 'bg-success' }}">
+            @else
+                <div class="lp-products">
+                    @foreach($products as $product)
+                        <article class="lp-product">
+                            <div class="lp-product-media">
+                                @if($product->image_path)
+                                    <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}">
+                                @else
+                                    <i class="fa-solid fa-bowl-food"></i>
+                                @endif
+                            </div>
+                            <div class="lp-product-body">
+                                <h2 class="lp-product-name">{{ $product->name }}</h2>
+                                <div class="lp-product-cat">{{ $product->category->name ?? 'Tanpa kategori' }}</div>
+                                <div class="d-flex align-items-center justify-content-between mt-1">
+                                    <span class="lp-price">Rp {{ number_format($product->selling_price, 0, ',', '.') }}</span>
+                                    <span class="lp-stock {{ $product->stock <= $product->min_stock ? 'low' : '' }}">
                                         {{ $product->stock }} tersedia
                                     </span>
                                 </div>
-                            </div>
-                            <div class="card-footer bg-white border-top-0">
-                                @if($pendingTransaction)
-                                    <button class="btn btn-secondary btn-sm w-100" disabled>
-                                        <i class="fas fa-lock"></i> Selesaikan pesanan dulu
-                                    </button>
-                                @else
-                                    <form action="{{ route('customer.cart.add') }}" method="post">
-                                        @csrf
-                                        <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                        <div class="input-group input-group-sm">
-                                            <input type="number" name="quantity" class="form-control" value="1" min="1" max="{{ $product->stock }}">
-                                            <button type="submit" class="btn btn-primary">
-                                                <i class="fas fa-cart-plus"></i>
+                                <div class="mt-auto pt-2">
+                                    @if($pendingTransaction)
+                                        <button class="lp-btn lp-btn-ghost lp-btn-block" disabled>
+                                            <i class="fa-solid fa-lock"></i> Selesaikan pesanan dulu
+                                        </button>
+                                    @else
+                                        <form action="{{ route('customer.cart.add') }}" method="post">
+                                            @csrf
+                                            <input type="hidden" name="product_id" value="{{ $product->id }}">
+                                            <input type="hidden" name="quantity" value="1">
+                                            <button type="submit" class="lp-btn lp-btn-primary lp-btn-block">
+                                                <i class="fa-solid fa-plus"></i> Tambah
                                             </button>
-                                        </div>
-                                    </form>
-                                @endif
+                                        </form>
+                                    @endif
+                                </div>
                             </div>
-                        </div>
+                        </article>
+                    @endforeach
+                </div>
+
+                <div class="mt-4">{{ $products->links() }}</div>
+            @endif
+        </div>
+
+        <div class="col-lg-4 col-xl-3">
+            <aside class="lp-card lp-cart">
+                <div class="lp-card-pad d-flex align-items-center justify-content-between">
+                    <h2 class="lp-card-title">Pesanan Saya</h2>
+                    <a href="{{ route('customer.cart') }}" class="lp-icon-btn" style="width: 36px; height: 36px;">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                </div>
+                <div class="lp-card-pad pt-0">
+                    <div class="lp-tabs mb-3">
+                        <button type="button" class="lp-tab active">Ambil</button>
+                        <button type="button" class="lp-tab">Antar</button>
+                        <button type="button" class="lp-tab">Bayar</button>
                     </div>
-                @endforeach
-            </div>
 
-            <div class="mt-4">
-                {{ $products->links() }}
-            </div>
-        @endif
+                    @if(empty($cart))
+                        <div class="lp-empty py-4">
+                            <i class="fa-solid fa-bag-shopping"></i>
+                            <div class="lp-small">Keranjang masih kosong.</div>
+                        </div>
+                    @else
+                        @foreach($cart as $item)
+                            <div class="lp-cart-item">
+                                <div class="lp-cart-thumb"><i class="fa-solid fa-bowl-food"></i></div>
+                                <div class="flex-grow-1 min-w-0">
+                                    <p class="lp-cart-name text-truncate">{{ $item['name'] }}</p>
+                                    <div class="lp-cart-meta">
+                                        Rp {{ number_format($item['selling_price'], 0, ',', '.') }} &times; {{ $item['quantity'] }}
+                                    </div>
+                                </div>
+                                <div class="fw-bold small">
+                                    Rp {{ number_format($item['selling_price'] * $item['quantity'], 0, ',', '.') }}
+                                </div>
+                            </div>
+                        @endforeach
+                    @endif
+
+                    <div class="lp-summary-row mt-3">
+                        <span>Item</span>
+                        <span>{{ $totals['total_items'] }} item</span>
+                    </div>
+                    <div class="lp-summary-total">
+                        <span>Total</span>
+                        <span class="lp-price">Rp {{ number_format($totals['subtotal'], 0, ',', '.') }}</span>
+                    </div>
+
+                    <a href="{{ route('customer.cart') }}" class="lp-btn lp-btn-primary lp-btn-block mt-3">
+                        Lihat Keranjang
+                    </a>
+                </div>
+            </aside>
+        </div>
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+@endsection

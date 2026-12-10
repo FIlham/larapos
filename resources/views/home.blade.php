@@ -1,79 +1,100 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid">
-    <h2 class="mb-4">Dashboard</h2>
+    <div class="lp-page-head">
+        <div>
+            <h1 class="lp-section-title">Dashboard</h1>
+            <p class="lp-muted mb-0 lp-small">Ringkasan toko hari ini.</p>
+        </div>
+        <a href="{{ route('pos.index') }}" class="lp-btn lp-btn-primary">
+            <i class="fa-solid fa-cash-register"></i> Buka POS
+        </a>
+    </div>
 
     <div class="row g-3">
-        <div class="col-md-3">
-            <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-                <div class="card-body">
-                    <div class="text-muted small text-uppercase" style="letter-spacing: 0.05em;">Total Produk</div>
-                    <div class="display-price">{{ \App\Models\Product::count() }}</div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="lp-stat">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="lp-stat-label">Total Produk</div>
+                        <div class="lp-stat-value">{{ \App\Models\Product::count() }}</div>
+                    </div>
+                    <span class="lp-stat-icon"><i class="fa-solid fa-box"></i></span>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-                <div class="card-body">
-                    <div class="text-muted small text-uppercase" style="letter-spacing: 0.05em;">Transaksi Hari Ini</div>
-                    <div class="display-price">{{ \App\Models\Transaction::whereDate('created_at', today())->count() }}</div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="lp-stat">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="lp-stat-label">Transaksi Hari Ini</div>
+                        <div class="lp-stat-value">{{ \App\Models\Transaction::whereDate('created_at', today())->count() }}</div>
+                    </div>
+                    <span class="lp-stat-icon"><i class="fa-solid fa-receipt"></i></span>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-                <div class="card-body">
-                    <div class="text-muted small text-uppercase" style="letter-spacing: 0.05em;">Pendapatan Hari Ini</div>
-                    <div class="display-price">Rp {{ number_format(\App\Models\Transaction::whereDate('created_at', today())->sum('total'), 0, ',', '.') }}</div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="lp-stat">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="lp-stat-label">Pendapatan Hari Ini</div>
+                        <div class="lp-stat-value">Rp {{ number_format(\App\Models\Transaction::whereDate('created_at', today())->sum('total'), 0, ',', '.') }}</div>
+                    </div>
+                    <span class="lp-stat-icon"><i class="fa-solid fa-wallet"></i></span>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-                <div class="card-body">
-                    <div class="text-muted small text-uppercase" style="letter-spacing: 0.05em;">Stok Rendah</div>
-                    <div class="display-price">{{ \App\Models\Product::whereColumn('stock', '<=', 'min_stock')->count() }}</div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="lp-stat">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="lp-stat-label">Stok Rendah</div>
+                        <div class="lp-stat-value">{{ \App\Models\Product::whereColumn('stock', '<=', 'min_stock')->count() }}</div>
+                    </div>
+                    <span class="lp-stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="row mt-4 g-3">
-        <div class="col-md-6">
-            <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-                <div class="card-header bg-white border-bottom">
-                    <h6 class="mb-0">Transaksi Terbaru</h6>
+        <div class="col-lg-6">
+            <div class="lp-card h-100">
+                <div class="lp-card-pad">
+                    <h2 class="lp-card-title">Transaksi Terbaru</h2>
                 </div>
-                <div class="card-body p-0">
-                    <table class="table table-data mb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
                         <thead>
                             <tr>
                                 <th>Invoice</th>
                                 <th>Kasir</th>
-                                <th>Total</th>
+                                <th class="text-end">Total</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach(\App\Models\Transaction::with('user')->latest()->take(5)->get() as $trx)
-                            <tr>
-                                <td>{{ $trx->invoice_number }}</td>
-                                <td>{{ $trx->user->name }}</td>
-                                <td>Rp {{ number_format($trx->total, 0, ',', '.') }}</td>
-                            </tr>
-                            @endforeach
+                            @forelse(\App\Models\Transaction::with('user')->latest()->take(5)->get() as $trx)
+                                <tr>
+                                    <td><code>{{ $trx->invoice_number }}</code></td>
+                                    <td>{{ $trx->user->name }}</td>
+                                    <td class="text-end fw-semibold">Rp {{ number_format($trx->total, 0, ',', '.') }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center text-muted py-4">Belum ada transaksi.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
-                <div class="card-header bg-white border-bottom">
-                    <h6 class="mb-0">Stok Rendah</h6>
+        <div class="col-lg-6">
+            <div class="lp-card h-100">
+                <div class="lp-card-pad">
+                    <h2 class="lp-card-title">Stok Rendah</h2>
                 </div>
-                <div class="card-body p-0">
-                    <table class="table table-data mb-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
                         <thead>
                             <tr>
                                 <th>Produk</th>
@@ -83,25 +104,26 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach(\App\Models\Product::whereColumn('stock', '<=', 'min_stock')->take(5)->get() as $product)
-                            <tr>
-                                <td>{{ $product->name }}</td>
-                                <td>{{ $product->stock }}</td>
-                                <td>{{ $product->min_stock }}</td>
-                                <td>
-                                    @if($product->isOutOfStock())
-                                        <span class="badge badge-out-stock">Habis</span>
-                                    @else
-                                        <span class="badge badge-low-stock">Rendah</span>
-                                    @endif
-                                </td>
-                            </tr>
-                            @endforeach
+                            @forelse(\App\Models\Product::whereColumn('stock', '<=', 'min_stock')->take(5)->get() as $product)
+                                <tr>
+                                    <td>{{ $product->name }}</td>
+                                    <td>{{ $product->stock }}</td>
+                                    <td>{{ $product->min_stock }}</td>
+                                    <td>
+                                        @if($product->isOutOfStock())
+                                            <span class="badge bg-danger">Habis</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">Rendah</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="text-center text-muted py-4">Semua stok aman.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
     </div>
-</div>
 @endsection

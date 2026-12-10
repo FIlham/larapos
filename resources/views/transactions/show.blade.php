@@ -8,7 +8,7 @@
             <a href="{{ route('transactions.index') }}" class="btn btn-outline-secondary">Kembali</a>
         </div>
 
-        <div class="card border-0 mb-4" style="border: 1px solid #d3e4fe !important;">
+        <div class="lp-card mb-4">
             <div class="card-header bg-white">
                 <div class="row">
                     <div class="col-md-6">

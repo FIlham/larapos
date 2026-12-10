@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Policies\ProductPolicy;
 use App\Policies\TransactionPolicy;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,6 +21,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Paginator::useBootstrapFive();
+
         Gate::define('admin', function (User $user) {
             return $user->role === 'admin';
         });

@@ -3,7 +3,7 @@
 @section('content')
 <div class="row justify-content-center">
     <div class="col-md-6">
-        <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
+        <div class="lp-card">
             <div class="card-header bg-white text-center">
                 <h4 class="mb-0">{{ config('app.name') }}</h4>
                 <small class="text-muted">Struk Pembayaran</small>

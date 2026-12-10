@@ -53,7 +53,10 @@ class CustomerController extends Controller
 
         $deliveryEnabled = config('midtrans.store.delivery_enabled', true);
 
-        return view('customer.index', compact('products', 'categories', 'pendingTransaction', 'deliveryEnabled'));
+        $cart = $this->cartService->getCart();
+        $totals = $this->cartService->calculateTotals();
+
+        return view('customer.index', compact('products', 'categories', 'pendingTransaction', 'deliveryEnabled', 'cart', 'totals'));
     }
 
     public function addToCart(Request $request): RedirectResponse

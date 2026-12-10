@@ -3,7 +3,7 @@
 @section('content')
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card border-0" style="border: 1px solid #d3e4fe !important;">
+        <div class="lp-card">
             <div class="card-header bg-white">
                 <h5 class="mb-0">{{ isset($product) ? 'Edit Produk' : 'Tambah Produk' }}</h5>
             </div>

@@ -29,19 +29,17 @@ class PosController extends Controller
 
     public function index(Request $request): View
     {
-        $products = collect();
+        $query = Product::with('category')->where('stock', '>', 0);
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $products = Product::with('category')
-                ->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('barcode', $search);
-                })
-                ->where('stock', '>', 0)
-                ->take(10)
-                ->get();
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('barcode', $search);
+            });
         }
+
+        $products = $query->orderBy('name')->take(12)->get();
 
         $cart = $this->cartService;
         $totals = $this->cartService->calculateTotals();
