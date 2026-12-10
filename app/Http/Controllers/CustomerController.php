@@ -8,7 +8,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\CartService;
 use App\Services\TransactionService;
-use App\Services\MidtransService;
+use App\Services\XenditService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -17,16 +17,16 @@ class CustomerController extends Controller
 {
     protected CartService $cartService;
     protected TransactionService $transactionService;
-    protected MidtransService $midtransService;
+    protected XenditService $xenditService;
 
     public function __construct(
         CartService $cartService,
         TransactionService $transactionService,
-        MidtransService $midtransService
+        XenditService $xenditService
     ) {
         $this->cartService = $cartService;
         $this->transactionService = $transactionService;
-        $this->midtransService = $midtransService;
+        $this->xenditService = $xenditService;
     }
 
     public function index(Request $request): View
@@ -51,7 +51,7 @@ class CustomerController extends Controller
 
         $pendingTransaction = $this->transactionService->getPendingTransaction(null);
 
-        $deliveryEnabled = config('midtrans.store.delivery_enabled', true);
+        $deliveryEnabled = config('store.delivery_enabled', true);
 
         $cart = $this->cartService->getCart();
         $totals = $this->cartService->calculateTotals();
@@ -111,7 +111,7 @@ class CustomerController extends Controller
         $totals = $this->cartService->calculateTotals();
 
         $pendingTransaction = $this->transactionService->getPendingTransaction(null);
-        $deliveryEnabled = config('midtrans.store.delivery_enabled', true);
+        $deliveryEnabled = config('store.delivery_enabled', true);
 
         return view('customer.cart', compact('cart', 'totals', 'pendingTransaction', 'deliveryEnabled'));
     }
@@ -132,13 +132,13 @@ class CustomerController extends Controller
             'customer_note' => 'nullable|string',
             'latitude' => 'nullable',
             'longitude' => 'nullable',
-            'payment_method' => 'required|in:midtrans',
+            'payment_method' => 'required|in:xendit',
         ]);
 
         $validated['customer_name'] = strip_tags($validated['customer_name']);
         $validated['customer_phone'] = strip_tags($validated['customer_phone']);
-        $validated['customer_address'] = $validated['customer_address'] ? strip_tags($validated['customer_address']) : null;
-        $validated['customer_note'] = $validated['customer_note'] ? strip_tags($validated['customer_note']) : null;
+        $validated['customer_address'] = !empty($validated['customer_address']) ? strip_tags($validated['customer_address']) : null;
+        $validated['customer_note'] = !empty($validated['customer_note']) ? strip_tags($validated['customer_note']) : null;
 
         $cart = $this->cartService->getCart();
 
@@ -147,7 +147,7 @@ class CustomerController extends Controller
         }
 
         if ($validated['delivery_method'] === 'diantar') {
-            $deliveryEnabled = config('midtrans.store.delivery_enabled', true);
+            $deliveryEnabled = config('store.delivery_enabled', true);
             if (!$deliveryEnabled) {
                 return back()->with('error', 'Metode pengiriman antar tidak tersedia saat ini.');
             }
@@ -159,11 +159,11 @@ class CustomerController extends Controller
             $distance = $this->calculateDistance(
                 (float) $validated['latitude'],
                 (float) $validated['longitude'],
-                config('midtrans.store.latitude'),
-                config('midtrans.store.longitude')
+                config('store.latitude'),
+                config('store.longitude')
             );
 
-            $maxRadius = config('midtrans.store.max_radius_km', 1.0);
+            $maxRadius = config('store.max_radius_km', 1.0);
             if ($distance > $maxRadius) {
                 return back()->with('error', "Lokasi Anda berada di luar jangkauan pengiriman ({$distance} km). Maksimal {$maxRadius} km.");
             }
@@ -181,7 +181,7 @@ class CustomerController extends Controller
 
             $transaction = $this->transactionService->processCustomerTransaction(
                 $cart,
-                'midtrans',
+                'xendit',
                 0,
                 $validated['delivery_method'],
                 $customerData
@@ -190,10 +190,12 @@ class CustomerController extends Controller
             $transaction->load('items');
 
             try {
-                $snapToken = $this->midtransService->createSnapToken($transaction);
+                $this->xenditService->createQrPayment($transaction);
             } catch (\Exception $e) {
-                \Log::error('Midtrans Error: ' . $e->getMessage());
-                return back()->with('error', 'Gagal membuat token pembayaran: ' . $e->getMessage());
+                \Log::error('Xendit Error: ' . $e->getMessage());
+                $this->transactionService->updateTransactionStatus($transaction->id, 'cancel');
+
+                return back()->with('error', 'Gagal membuat QR pembayaran: ' . $e->getMessage());
             }
 
             $this->cartService->clearCart();
@@ -207,77 +209,77 @@ class CustomerController extends Controller
         }
     }
 
-    public function payment(Transaction $transaction): View
+    public function payment(Transaction $transaction): View|RedirectResponse
     {
         if (!$this->canAccessTransaction($transaction)) {
             return redirect()->route('customer.index')->with('error', 'Akses ditolak.');
         }
 
         $transaction->load('items');
-        $clientKey = $this->midtransService->getClientKey();
-
         session(['last_transaction_id' => $transaction->id]);
 
-        return view('customer.payment', compact('transaction', 'clientKey'));
-    }
+        $qrExpired = $transaction->xendit_expires_at && $transaction->xendit_expires_at->isPast();
 
-    public function paymentCallback(Request $request): RedirectResponse
-    {
-        $orderId = $request->order_id ?? null;
-        $status = $request->transaction_status ?? null;
+        if ($transaction->isPending() && (!$transaction->xendit_qr_string || $qrExpired)) {
+            try {
+                $transaction = $this->xenditService->createQrPayment($transaction);
+            } catch (\Exception $e) {
+                \Log::error('Xendit QR Error: ' . $e->getMessage());
 
-        $transaction = Transaction::where('invoice_number', $orderId)->first();
-
-        if (!$transaction) {
-            return redirect()->route('customer.index')->with('error', 'Transaksi tidak ditemukan.');
+                return redirect()->route('customer.order', $transaction->id)
+                    ->with('error', 'Gagal membuat QR pembayaran: ' . $e->getMessage());
+            }
         }
 
-        if (in_array($status, ['settlement', 'capture'])) {
-            $transaction->update(['status' => 'success']);
+        return view('customer.payment', compact('transaction'));
+    }
+
+    public function checkPayment(Transaction $transaction): RedirectResponse
+    {
+        if (!$this->canAccessTransaction($transaction)) {
+            return redirect()->route('customer.index')->with('error', 'Akses ditolak.');
+        }
+
+        if (!$transaction->isPending()) {
+            return redirect()->route('customer.order', $transaction->id);
+        }
+
+        try {
+            $status = $this->xenditService->syncPaymentStatus($transaction);
+        } catch (\Exception $e) {
+            \Log::error('Xendit Status Error: ' . $e->getMessage());
+
+            return back()->with('error', 'Gagal mengecek status pembayaran. Coba lagi.');
+        }
+
+        if ($status === 'success') {
             return redirect()->route('customer.success', $transaction->id)
                 ->with('success', 'Pembayaran berhasil!');
-        } elseif (in_array($status, ['cancel', 'deny', 'expire'])) {
-            $transaction->update(['status' => 'cancel']);
-            foreach ($transaction->items as $item) {
-                $item->product->increment('stock', $item->quantity);
-            }
+        }
+
+        if ($status === 'cancel') {
             return redirect()->route('customer.index')
-                ->with('error', 'Pembayaran gagal atau dibatalkan.');
+                ->with('error', 'Pembayaran gagal atau kedaluwarsa.');
         }
 
         return redirect()->route('customer.order', $transaction->id)
-            ->with('info', 'Pembayaran pending.');
+            ->with('info', 'Pembayaran belum diterima. Coba cek lagi beberapa saat.');
     }
 
     public function paymentWebhook(Request $request)
     {
-        $notification = $request->all();
+        if (!$this->xenditService->verifyCallbackToken($request->header('x-callback-token'))) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid callback token'], 401);
+        }
 
-        $orderId = $notification['order_id'] ?? null;
-        $transactionStatus = $notification['transaction_status'] ?? '';
-        $fraudStatus = $notification['fraud_status'] ?? '';
-
-        $transaction = Transaction::where('invoice_number', $orderId)->first();
+        $transaction = $this->xenditService->handleNotification($request->all());
 
         if (!$transaction) {
-            return response()->json(['status' => 'error', 'message' => 'Transaction not found'], 404);
+            // Tetap 200 agar Xendit tidak mengulang callback untuk transaksi yang tidak dikenal.
+            return response()->json(['status' => 'ignored', 'message' => 'Transaction not found']);
         }
 
-        $status = 'pending';
-        if (in_array($transactionStatus, ['capture', 'settlement'])) {
-            if ($fraudStatus === 'accept' || $transactionStatus === 'settlement') {
-                $status = 'success';
-            }
-        } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'])) {
-            $status = 'cancel';
-            foreach ($transaction->items as $item) {
-                $item->product->increment('stock', $item->quantity);
-            }
-        }
-
-        $transaction->update(['status' => $status]);
-
-        return response()->json(['status' => 'success', 'message' => 'Notification processed']);
+        return response()->json(['status' => 'success', 'transaction_status' => $transaction->status]);
     }
 
     public function success(Transaction $transaction): View

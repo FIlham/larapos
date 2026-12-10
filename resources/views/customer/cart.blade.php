@@ -86,7 +86,7 @@
                     </div>
                     <div class="lp-summary-row" id="shippingRow" style="display: none;">
                         <span>Ongkir</span>
-                        <span id="shippingAmount">Rp {{ number_format(config('midtrans.store.shipping_cost', 1000), 0, ',', '.') }}</span>
+                        <span id="shippingAmount">Rp {{ number_format(config('store.shipping_cost', 1000), 0, ',', '.') }}</span>
                     </div>
                     <div class="lp-summary-total">
                         <span>Total</span>
@@ -154,12 +154,12 @@
                             </div>
                         </div>
 
-                        <input type="hidden" name="payment_method" value="midtrans">
+                        <input type="hidden" name="payment_method" value="xendit">
 
                         <div class="d-flex align-items-center gap-2 p-3 mb-3 rounded-3" style="background: var(--lp-soft);">
                             <i class="fa-solid fa-shield-halved" style="color: var(--lp-green);"></i>
                             <div class="lp-small">
-                                Pembayaran aman diproses oleh <strong>Midtrans</strong> (QRIS, e-wallet, kartu).
+                                Pembayaran QRIS aman diproses oleh <strong>Xendit</strong>.
                             </div>
                         </div>
 
@@ -176,10 +176,10 @@
 @push('scripts')
     <script>
         const STORE_CONFIG = {
-            latitude: {{ config('midtrans.store.latitude', -6.200000) }},
-            longitude: {{ config('midtrans.store.longitude', 106.816666) }},
-            maxRadiusKM: {{ config('midtrans.store.max_radius_km', 1.0) }},
-            shippingCost: {{ config('midtrans.store.shipping_cost', 1000) }},
+            latitude: {{ config('store.latitude', -6.200000) }},
+            longitude: {{ config('store.longitude', 106.816666) }},
+            maxRadiusKM: {{ config('store.max_radius_km', 1.0) }},
+            shippingCost: {{ config('store.shipping_cost', 1000) }},
             subtotal: {{ $totals['subtotal'] }}
         };
 

@@ -29,7 +29,7 @@ Route::prefix('customer')->name('customer.')->group(function () use ($customerMi
     Route::get('/cart', [CustomerController::class, 'cart'])->name('cart');
     Route::post('/checkout', [CustomerController::class, 'checkout'])->name('checkout');
     Route::get('/payment/{transaction}', [CustomerController::class, 'payment'])->name('payment');
-    Route::post('/payment/callback', [CustomerController::class, 'paymentCallback'])->name('payment.callback');
+    Route::post('/payment/{transaction}/check', [CustomerController::class, 'checkPayment'])->name('payment.check');
     Route::post('/payment/webhook', [CustomerController::class, 'paymentWebhook'])->name('payment.webhook');
     Route::get('/success/{transaction}', [CustomerController::class, 'success'])->name('success');
     Route::get('/order/{transaction}', [CustomerController::class, 'order'])->name('order');

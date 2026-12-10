@@ -18,6 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->prepend(SecurityHeaders::class);
+
+        $middleware->validateCsrfTokens(except: [
+            'customer/payment/webhook',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

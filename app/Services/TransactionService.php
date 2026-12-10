@@ -20,7 +20,7 @@ class TransactionService
         ?array $customerData = []
     ): Transaction {
         throw_if(empty($cart), new \InvalidArgumentException('Cart cannot be empty.'));
-        throw_if(!in_array($paymentMethod, ['cash', 'qris', 'midtrans']), new \InvalidArgumentException('Invalid payment method.'));
+        throw_if(!in_array($paymentMethod, ['cash', 'qris', 'xendit']), new \InvalidArgumentException('Invalid payment method.'));
         throw_if($discount < 0, new \InvalidArgumentException('Discount cannot be negative.'));
         throw_if($deliveryMethod && !in_array($deliveryMethod, ['diambil', 'diantar']), new \InvalidArgumentException('Invalid delivery method.'));
 
@@ -51,7 +51,7 @@ class TransactionService
 
             $shippingCost = 0;
             if ($deliveryMethod === 'diantar') {
-                $shippingCost = (float) config('midtrans.store.shipping_cost', 1000);
+                $shippingCost = (float) config('store.shipping_cost', 1000);
                 $total += $shippingCost;
             }
 
@@ -164,21 +164,29 @@ class TransactionService
 
     public function updateTransactionStatus(int $transactionId, string $status): Transaction
     {
-        $transaction = Transaction::findOrFail($transactionId);
+        return DB::transaction(function () use ($transactionId, $status) {
+            $transaction = Transaction::lockForUpdate()->findOrFail($transactionId);
 
-        if (!in_array($status, ['pending', 'cancel', 'success'])) {
-            throw new \InvalidArgumentException('Invalid status.');
-        }
-
-        $transaction->update(['status' => $status]);
-
-        if ($status === 'cancel') {
-            foreach ($transaction->items as $item) {
-                $item->product->increment('stock', $item->quantity);
+            if (!in_array($status, ['pending', 'cancel', 'success'])) {
+                throw new \InvalidArgumentException('Invalid status.');
             }
-        }
 
-        return $transaction->fresh();
+            // Status final tidak boleh ditimpa, dan retry webhook tidak boleh restock dua kali.
+            if ($transaction->status === $status || $transaction->status !== 'pending') {
+                return $transaction;
+            }
+
+            $transaction->update(['status' => $status]);
+
+            if ($status === 'cancel') {
+                $transaction->load('items');
+                foreach ($transaction->items as $item) {
+                    $item->product?->increment('stock', $item->quantity);
+                }
+            }
+
+            return $transaction->fresh();
+        });
     }
 
     protected function generateInvoiceNumber(): string

@@ -6,7 +6,7 @@
     <div class="lp-page-head">
         <div>
             <h1 class="lp-section-title">Pembayaran</h1>
-            <p class="lp-muted mb-0 lp-small">Selesaikan pembayaran untuk mengonfirmasi pesanan.</p>
+            <p class="lp-muted mb-0 lp-small">Scan QRIS di bawah ini dengan aplikasi bank atau e-wallet.</p>
         </div>
         <a href="{{ route('customer.order', $transaction->id) }}" class="lp-btn lp-btn-ghost">
             <i class="fa-solid fa-arrow-left"></i> Kembali
@@ -14,95 +14,71 @@
     </div>
 
     <div class="row justify-content-center">
-        <div class="col-lg-7">
-            <div class="lp-card">
-                <div class="lp-card-pad">
-                    <h2 class="lp-card-title mb-3">Detail Pesanan</h2>
-                    <table class="table table-sm mb-0">
-                        <tr><td class="lp-muted">Invoice</td><td class="fw-bold">{{ $transaction->invoice_number }}</td></tr>
-                        <tr>
-                            <td class="lp-muted">Metode</td>
-                            <td>
-                                @if($transaction->delivery_method === 'diambil')
-                                    <span class="badge bg-success">Ambil Sendiri</span>
-                                @else
-                                    <span class="badge bg-info text-dark">Diantar</span>
-                                @endif
-                            </td>
-                        </tr>
-                        <tr><td class="lp-muted">Nama Pemesan</td><td>{{ $transaction->customer_name }}</td></tr>
-                        <tr><td class="lp-muted">No. WhatsApp</td><td>{{ $transaction->customer_phone }}</td></tr>
-                        <tr><td class="lp-muted">Subtotal</td><td>Rp {{ number_format($transaction->subtotal, 0, ',', '.') }}</td></tr>
-                        @if($transaction->delivery_method === 'diantar')
-                            <tr><td class="lp-muted">Ongkir</td><td>Rp {{ number_format($transaction->shipping_cost, 0, ',', '.') }}</td></tr>
-                        @endif
-                        @if($transaction->discount > 0)
-                            <tr><td class="lp-muted">Diskon</td><td class="text-danger">-Rp {{ number_format($transaction->discount, 0, ',', '.') }}</td></tr>
-                        @endif
-                        <tr>
-                            <td class="fw-bold">Total</td>
-                            <td><strong class="lp-price fs-5">Rp {{ number_format($transaction->subtotal + $transaction->shipping_cost, 0, ',', '.') }}</strong></td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-
-            <div class="lp-card lp-card-pad mt-4">
-                <div class="d-flex align-items-center gap-2 mb-3">
-                    <span class="lp-stat-icon"><i class="fa-solid fa-shield-halved"></i></span>
+        <div class="col-lg-6">
+            <div class="lp-card lp-card-pad text-center">
+                <div class="d-flex justify-content-between align-items-center text-start">
                     <div>
-                        <h2 class="lp-card-title">Pembayaran Aman</h2>
-                        <div class="lp-small lp-muted">Diproses oleh Midtrans. Mendukung QRIS, e-wallet, dan kartu.</div>
+                        <div class="lp-small lp-muted">Invoice</div>
+                        <div class="fw-bold">{{ $transaction->invoice_number }}</div>
                     </div>
+                    @if($transaction->status === 'pending')
+                        <span class="badge bg-warning text-dark px-3 py-2">Menunggu Pembayaran</span>
+                    @elseif($transaction->status === 'success')
+                        <span class="badge bg-success px-3 py-2">Berhasil</span>
+                    @else
+                        <span class="badge bg-danger px-3 py-2">Dibatalkan</span>
+                    @endif
                 </div>
 
-                <button id="pay-button" class="lp-btn lp-btn-primary lp-btn-block">
-                    <i class="fa-solid fa-credit-card"></i> Bayar Sekarang
-                </button>
+                <hr class="lp-divider">
 
-                <pre id="result-json" class="d-none mt-3 mb-0 p-3 rounded-3 lp-small" style="background: var(--lp-soft); white-space: pre-wrap;"></pre>
+                @if($transaction->status === 'pending' && $transaction->xendit_qr_string)
+                    <div class="lp-small lp-muted mb-1">Total Pembayaran</div>
+                    <div class="lp-price fs-3 mb-3">
+                        Rp {{ number_format($transaction->total + $transaction->shipping_cost, 0, ',', '.') }}
+                    </div>
+
+                    <div class="d-inline-block p-3 rounded-4 bg-white border" style="border-color: var(--lp-line) !important;">
+                        {!! \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(260)->margin(1)->generate($transaction->xendit_qr_string) !!}
+                    </div>
+
+                    @if($transaction->xendit_expires_at)
+                        <div class="lp-small lp-muted mt-3">
+                            <i class="fa-regular fa-clock"></i>
+                            Berlaku sampai {{ $transaction->xendit_expires_at->format('d/m/Y H:i') }}
+                        </div>
+                    @endif
+
+                    <ol class="text-start lp-small lp-muted mt-4 mb-4">
+                        <li class="mb-1">Buka aplikasi bank atau e-wallet yang mendukung QRIS.</li>
+                        <li class="mb-1">Scan QR di atas, lalu periksa nominal pembayaran.</li>
+                        <li>Setelah membayar, tekan tombol di bawah.</li>
+                    </ol>
+
+                    <form action="{{ route('customer.payment.check', $transaction->id) }}" method="post">
+                        @csrf
+                        <button type="submit" class="lp-btn lp-btn-primary lp-btn-block">
+                            <i class="fa-solid fa-circle-check"></i> Saya Sudah Bayar
+                        </button>
+                    </form>
+
+                    <p class="lp-small lp-muted mt-3 mb-0">
+                        Status juga diperbarui otomatis setelah konfirmasi dari Xendit diterima.
+                    </p>
+                @elseif($transaction->status === 'success')
+                    <div class="lp-empty py-4">
+                        <i class="fa-solid fa-circle-check" style="color: var(--lp-green);"></i>
+                        <div>Pembayaran sudah diterima.</div>
+                    </div>
+                    <a href="{{ route('customer.success', $transaction->id) }}" class="lp-btn lp-btn-primary">Lihat Detail Pesanan</a>
+                @else
+                    <div class="lp-empty py-4">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                        <div>Pesanan ini sudah dibatalkan.</div>
+                    </div>
+                    <a href="{{ route('customer.index') }}" class="lp-btn lp-btn-primary">Pesan Lagi</a>
+                @endif
             </div>
         </div>
     </div>
 @endsection
-
-@push('scripts')
-    <script type="text/javascript" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ $clientKey }}"></script>
-    <script type="text/javascript">
-        const snapToken = '{{ $transaction->snap_token }}';
-
-        document.getElementById('pay-button').onclick = function () {
-            snap.pay(snapToken, {
-                onSuccess: function (result) {
-                    console.log('Payment Success:', result);
-
-                    fetch('{{ route('customer.payment.callback') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                        },
-                        body: JSON.stringify({
-                            order_id: result.order_id,
-                            transaction_status: result.transaction_status,
-                            payment_type: result.payment_type
-                        })
-                    }).then(() => {
-                        window.location.href = '{{ route('customer.success', $transaction->id) }}';
-                    });
-                },
-                onPending: function (result) {
-                    console.log('Payment Pending:', result);
-                    alert('Pembayaran pending. Silakan selesaikan pembayaran Anda.');
-                },
-                onError: function (result) {
-                    console.log('Payment Error:', result);
-                    alert('Pembayaran gagal. Silakan coba lagi.');
-                },
-                onClose: function () {
-                    console.log('Customer closed the popup without finishing the payment');
-                }
-            });
-        };
-    </script>
-@endpush

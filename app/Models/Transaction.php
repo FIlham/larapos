@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Model;
     'invoice_number', 'user_id', 'subtotal', 'discount', 'total',
     'payment_method', 'status', 'delivery_method', 'shipping_cost',
     'customer_name', 'customer_phone', 'customer_address', 'customer_note',
-    'latitude', 'longitude', 'snap_token', 'midtrans_order_id'
+    'latitude', 'longitude', 'snap_token', 'midtrans_order_id',
+    'xendit_payment_request_id', 'xendit_qr_string', 'xendit_expires_at'
 ])]
 class Transaction extends Model
 {
@@ -23,6 +24,7 @@ class Transaction extends Model
         'shipping_cost' => 'decimal:2',
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
+        'xendit_expires_at' => 'datetime',
     ];
 
     public function user()
