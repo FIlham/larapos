@@ -1,6 +1,6 @@
 # LaraPOS - Point of Sale Application
 
-A modern, lightweight Point of Sale (POS) application built with Laravel 11 and Bootstrap 5. Designed for Indonesian retail and F&B businesses with a focus on speed, reliability, and ease of use.
+A modern, lightweight Point of Sale (POS) application built with Laravel 13 and Bootstrap 5. Designed for Indonesian retail and F&B businesses with a focus on speed, reliability, and ease of use.
 
 ## Features
 
@@ -23,6 +23,7 @@ A modern, lightweight Point of Sale (POS) application built with Laravel 11 and 
   - Cash and QRIS payment methods
   - Automatic stock reduction with race condition protection
   - QR Code generation for QRIS payments
+  - Online QRIS checkout via Xendit (Payment Request API) with webhook and status polling
 
 - **Receipt/Invoice**
   - Printable receipts with clean layout
@@ -30,9 +31,10 @@ A modern, lightweight Point of Sale (POS) application built with Laravel 11 and 
 
 ## Tech Stack
 
-- **Backend:** Laravel 11 (PHP 8.3+)
+- **Backend:** Laravel 13 (PHP 8.3+)
 - **Frontend:** Bootstrap 5 (via laravel/ui)
 - **Database:** MySQL/MariaDB or SQLite (for development)
+- **Payment Gateway:** Xendit (QRIS via Payment Request API v3)
 - **QR Code:** simplesoftwareio/simple-qrcode
 - **Image Processing:** intervention/image
 
@@ -129,7 +131,8 @@ larapos/
 │       ├── CartService.php          # Session cart management
 │       ├── ProductService.php       # Product CRUD + image handling
 │       ├── TransactionService.php   # Transaction processing
-│       └── PaymentSimulator.php    # QR Code generation
+│       ├── XenditService.php        # Xendit QRIS payments + webhook
+│       └── PaymentSimulator.php    # QR Code generation (POS)
 ├── database/
 │   ├── migrations/       # Database schema
 │   └── seeders/         # User seeders
@@ -208,6 +211,32 @@ php artisan storage:link
 - Max size: 2MB
 - Automatic compression for images >1MB (scaled to max 1200px)
 
+### Xendit Payment Gateway
+
+Online QRIS checkout uses Xendit's Payment Request API. Set these in `.env`:
+
+```
+XENDIT_SECRET_KEY=xnd_...
+XENDIT_CALLBACK_TOKEN=...
+XENDIT_BASE_URL=https://api.xendit.co
+```
+
+- `XENDIT_SECRET_KEY` from Dashboard → Developers → API Keys.
+- `XENDIT_CALLBACK_TOKEN` is the Webhook Verification Token from Dashboard → Webhooks.
+- Register the webhook URL in the Xendit dashboard as `{APP_URL}/customer/payment/webhook`.
+
+Webhook delivery requires a publicly reachable HTTPS URL. For local development use a tunnel (e.g. `ssh -R 80:localhost:8000 serveo.net`) and set `APP_URL` to the tunnel URL. Without a webhook, payment status can still be confirmed with the "Cek Status" button on the payment page (it polls Xendit directly).
+
+In test mode Xendit returns a dummy QR string. Simulate a payment instead:
+
+```bash
+curl -X POST "https://api.xendit.co/v3/payment_requests/{payment_request_id}/simulate" \
+  -u "$XENDIT_SECRET_KEY:" \
+  -H "api-version: 2024-11-11" \
+  -H "Content-Type: application/json" \
+  -d '{"amount": 10000}'
+```
+
 ## Testing
 
 Run the back-end test command:
@@ -233,7 +262,8 @@ This project is for personal/commercial use. Modify as needed.
 ## Known Issues
 
 - Public registration is disabled (only admin can create users via seeder)
-- QRIS is a simulation (not actual payment gateway)
+- Xendit test mode shows a dummy QR string; use payment simulation to confirm
+- Webhook confirmation needs a public HTTPS URL (tunnel in local development)
 - No export functionality yet (PDF/Excel)
 - No multi-cashier concurrent transaction handling in UI (backend is protected)
 

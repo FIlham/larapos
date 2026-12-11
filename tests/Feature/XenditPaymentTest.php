@@ -30,14 +30,13 @@ class XenditPaymentTest extends TestCase
     {
         Http::fake([
             '*api.xendit.co/v3/payment_requests*' => Http::response([
-                'id' => 'pr-test-123',
+                'payment_request_id' => 'pr-test-123',
                 'status' => 'PENDING',
-                'payment_method' => [
-                    'qr_code' => [
-                        'channel_properties' => [
-                            'qr_string' => 'QRIS-DUMMY-STRING',
-                            'expires_at' => '2026-12-12T00:00:00Z',
-                        ],
+                'actions' => [
+                    [
+                        'type' => 'PRESENT_TO_CUSTOMER',
+                        'descriptor' => 'QR_STRING',
+                        'value' => 'QRIS-DUMMY-STRING',
                     ],
                 ],
             ], 201),

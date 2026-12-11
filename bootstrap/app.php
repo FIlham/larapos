@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->prepend(SecurityHeaders::class);
 
+        // ngrok (and other local tunnels) terminate TLS and forward HTTP from localhost.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         $middleware->validateCsrfTokens(except: [
             'customer/payment/webhook',
         ]);

@@ -31,8 +31,11 @@ class XenditService
 
         if ($transaction->customer_name) {
             $payload['customer'] = array_filter([
-                'reference_id' => 'customer-' . $transaction->id,
-                'given_names' => $transaction->customer_name,
+                'reference_id' => 'customer-' . $transaction->id . '-' . uniqid(),
+                'type' => 'INDIVIDUAL',
+                'individual_detail' => [
+                    'given_names' => mb_substr(preg_replace('/[^A-Za-z0-9 ]/', '', $transaction->customer_name), 0, 50),
+                ],
                 'mobile_number' => $transaction->customer_phone,
             ]);
         }
@@ -40,15 +43,16 @@ class XenditService
         $response = $this->client()->post('/v3/payment_requests', $payload)->throw()->json();
 
         $qrString = data_get($response, 'payment_method.qr_code.channel_properties.qr_string')
-            ?? collect($response['actions'] ?? [])->firstWhere('type', 'QR_STRING')['value']
+            ?? data_get(collect($response['actions'] ?? [])->firstWhere('descriptor', 'QR_STRING'), 'value')
             ?? null;
 
         throw_if(!$qrString, new \RuntimeException('QR string tidak ditemukan pada respons Xendit.'));
 
-        $expiresAt = data_get($response, 'payment_method.qr_code.channel_properties.expires_at');
+        $expiresAt = data_get($response, 'channel_properties.expires_at')
+            ?? data_get($response, 'payment_method.qr_code.channel_properties.expires_at');
 
         $transaction->update([
-            'xendit_payment_request_id' => $response['id'] ?? null,
+            'xendit_payment_request_id' => $response['payment_request_id'] ?? $response['id'] ?? null,
             'xendit_qr_string' => $qrString,
             'xendit_expires_at' => $expiresAt ? Carbon::parse($expiresAt) : null,
         ]);
@@ -139,6 +143,7 @@ class XenditService
 
         return Http::baseUrl(rtrim((string) config('xendit.base_url'), '/'))
             ->withBasicAuth($secretKey, '')
+            ->withHeaders(['api-version' => '2024-11-11'])
             ->acceptJson()
             ->asJson()
             ->timeout(20);
